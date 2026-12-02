@@ -296,6 +296,24 @@
       .card-top { padding: 18px; }
       .card-actions { padding: 14px 18px; }
     }
+    .cards { list-style: none; padding: 0; margin: 0; }
+    .cards > li { min-width: 0; display: flex; }
+    .cards > li > article { width: 100%; }
+    .card { overflow: visible; }
+    .card h3 { overflow-wrap: anywhere; }
+    .results-heading { color: var(--green); font-size: 22px; }
+    .navigation-links { display: flex; flex-wrap: wrap; gap: 16px; margin: 16px 0; }
+    .navigation-links a { color: var(--green); text-decoration: underline; }
+    input, select { border-color: #65756b; }
+    :focus-visible, input:focus, select:focus, .card:focus, #results-heading:focus {
+      outline: 3px solid #154734;
+      outline-offset: 3px;
+      box-shadow: 0 0 0 3px white;
+    }
+    .card:focus-within { border-color: var(--green); }
+    @media (forced-colors: active) {
+      :focus-visible, .card:focus, #results-heading:focus { outline: 3px solid Highlight; }
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
 </head>
@@ -323,6 +341,10 @@
     and publication are pending university review.
   </div>
 
+  <nav class="navigation-links" aria-label="Directory navigation">
+    <a href="#search">Go to search and filters</a>
+    <a href="#results-heading" id="skip-results">Skip to business results</a>
+  </nav>
   <section class="controls" aria-labelledby="filter-heading">
     <h2 id="filter-heading">Find a Business</h2>
 
@@ -376,16 +398,19 @@
     </div>
   </section>
 
+  <section aria-labelledby="results-heading">
+  <h2 id="results-heading" class="results-heading" tabindex="-1" aria-describedby="count">Business Directory Results</h2>
   <div class="toolbar">
-    <div id="count" class="count" role="status"
-         aria-live="polite" aria-atomic="true"></div>
+    <p id="count" class="count" role="status"
+         aria-live="polite" aria-atomic="true">Loading businesses...</p>
     <button id="clear" type="button">
       Clear All Filters
     </button>
   </div>
 
-  <section id="cards" class="cards"
-           aria-label="Business directory results">
+  <p id="results-help">Use Tab to move to each business and its links, or use your screen reader's heading navigation. Links open in a new tab.</p>
+  <ul id="cards" class="cards" role="list" aria-label="Matching businesses" aria-describedby="count" aria-busy="true"></ul>
+  <p id="empty-message" hidden></p>
   </section>
 
   <footer class="footer">
@@ -404,6 +429,7 @@
 // Replace with approved public directory data later.
 
 let businesses = [];
+let loadState = "loading";
   async function loadBusinesses() {
   const countElement = document.getElementById("count");
 
@@ -454,13 +480,16 @@ let businesses = [];
       }));
 
     populateAllFilters();
+    loadState = "ready";
+    cardsContainer.setAttribute("aria-busy", "false");
     render();
 
   } catch (error) {
     console.error("Directory loading error:", error);
 
-    countElement.textContent =
-      "Unable to load the business directory.";
+    loadState = "error";
+    cardsContainer.setAttribute("aria-busy", "false");
+    countElement.textContent = "Unable to load the business directory. Please refresh the page to try again.";
   }
 }
 
@@ -529,12 +558,13 @@ function safeHttpUrl(value) {
   }
 }
 
-function addLink(parent, label, url, secondary = false) {
+function addLink(parent, label, url, businessName, secondary = false) {
   const safeUrl = safeHttpUrl(url);
   if (!safeUrl) return;
 
   const link = makeElement("a",
     secondary ? "secondary" : "", label);
+  link.setAttribute("aria-label", label + " - " + businessName + " (opens in a new tab)");
   link.href = safeUrl;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
@@ -545,7 +575,14 @@ function createCard(business) {
   const card = makeElement("article", "card");
   const top = makeElement("div", "card-top");
 
-  top.appendChild(makeElement("h3", "", business.name));
+  const id = "business-" + businesses.indexOf(business);
+  const heading = makeElement("h3", "", business.name);
+  heading.id = id + "-heading";
+  top.id = id + "-details";
+  card.tabIndex = 0;
+  card.setAttribute("aria-labelledby", heading.id);
+  card.setAttribute("aria-describedby", top.id);
+  top.appendChild(heading);
 
   const tags = makeElement("div", "tags");
 
@@ -581,21 +618,23 @@ function createCard(business) {
 
   const actions = makeElement("div", "card-actions");
 
-  addLink(actions, "Visit Website", business.website);
+  addLink(actions, "Visit Website", business.website, business.name);
 
   if (business.address) {
     const mapsUrl =
       "https://www.google.com/maps/search/?api=1&query=" +
       encodeURIComponent(business.address);
 
-    addLink(actions, "Get Directions", mapsUrl, true);
+    addLink(actions, "Get Directions", mapsUrl, business.name, true);
   }
 
   if (actions.children.length > 0) {
     card.appendChild(actions);
   }
 
-  return card;
+  const item = makeElement("li");
+  item.appendChild(card);
+  return item;
 }
 
 function getFilteredBusinesses() {
@@ -650,35 +689,28 @@ function getFilteredBusinesses() {
 }
 
 function render() {
+  if (loadState !== "ready") return;
   const results = getFilteredBusinesses();
+  const empty = document.getElementById("empty-message");
   cardsContainer.replaceChildren();
-
-  countElement.textContent =
-    results.length + " " +
-    (results.length === 1 ? "business" : "businesses") +
-    " found";
-
-  if (results.length === 0) {
-    const empty = makeElement("div", "empty");
-    empty.appendChild(
-      makeElement("h3", "", "No businesses found")
-    );
-    empty.appendChild(
-      makeElement("p", "",
-        "Try another search or clear your filters.")
-    );
-    cardsContainer.appendChild(empty);
-    return;
-  }
-
+  empty.hidden = results.length !== 0;
+  empty.textContent = results.length ? "" : "No businesses match your filters. Try another search or clear your filters.";
   const fragment = document.createDocumentFragment();
-
-  results.forEach(business => {
-    fragment.appendChild(createCard(business));
-  });
-
+  results.forEach(business => fragment.appendChild(createCard(business)));
   cardsContainer.appendChild(fragment);
+  const sortLabel = sortSelect.options[sortSelect.selectedIndex].textContent;
+  const filters = [categorySelect, cuisineSelect, citySelect, formatSelect]
+    .filter(control => control.value).map(control => control.value);
+  if (searchInput.value.trim()) filters.unshift("Search: " + searchInput.value.trim());
+  countElement.textContent = "Showing " + results.length + " of " + businesses.length +
+    " businesses. Sorted by " + sortLabel + ". " +
+    (filters.length ? "Active filters: " + filters.join(", ") + "." : "No active filters.");
 }
+
+document.getElementById("skip-results").addEventListener("click", event => {
+  event.preventDefault();
+  document.getElementById("results-heading").focus();
+});
 
 [
   searchInput,
@@ -688,7 +720,7 @@ function render() {
   formatSelect,
   sortSelect
 ].forEach(control => {
-  control.addEventListener("input", render);
+  control.addEventListener(control === searchInput ? "input" : "change", render);
 });
 
 clearButton.addEventListener("click", () => {
@@ -699,7 +731,7 @@ clearButton.addEventListener("click", () => {
   formatSelect.value = "";
   sortSelect.value = "name-asc";
   render();
-  searchInput.focus();
+  // Keep focus on Clear All Filters after activation.
 });
 
 loadBusinesses();
