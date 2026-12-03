@@ -576,6 +576,7 @@ function addLink(parent, label, url, businessName, secondary = false) {
 
 function createCard(business) {
   const card = makeElement("article", "card");
+  card.tabIndex = 0;
   const top = makeElement("div", "card-top");
 
   const id = "business-" + businesses.indexOf(business);
@@ -586,7 +587,47 @@ function createCard(business) {
   details.id = id + "-details";
   
   card.setAttribute("aria-labelledby", heading.id);
-  card.setAttribute("aria-describedby", details.id);
+
+const accessibleDetails = [
+  business.category.length
+    ? "Business category: " + business.category.join(", ")
+    : "",
+
+  business.cuisine.length
+    ? "Cuisine: " + business.cuisine.join(", ")
+    : "",
+
+  business.format.length
+    ? "Business format: " + business.format.join(", ")
+    : "",
+
+  business.city
+    ? "City: " + business.city
+    : "",
+
+  business.address
+    ? "Address: " + business.address
+    : "",
+
+  business.phone
+    ? "Phone: " + business.phone
+    : "",
+
+  business.description
+    ? business.description
+    : ""
+
+].filter(Boolean).join(". ");
+
+const summary = makeElement(
+  "p",
+  "sr-only",
+  accessibleDetails
+);
+
+summary.id = id + "-summary";
+
+card.setAttribute("aria-describedby", summary.id);
   details.appendChild(heading);
 
   const tags = makeElement("div", "tags");
@@ -620,7 +661,7 @@ function createCard(business) {
   addDetail(top, "Phone", business.phone);
 
   top.appendChild(details);
-  card.appendChild(top);
+  card.appendChild(summary);
 
   const actions = makeElement("div", "card-actions");
 
