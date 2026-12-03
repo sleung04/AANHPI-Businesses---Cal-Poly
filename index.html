@@ -409,7 +409,10 @@
   </div>
 
   <p id="results-help">Use Tab to move to each business and its links, or use your screen reader's heading navigation. Links open in a new tab.</p>
-  <ul id="cards" class="cards" role="list" aria-label="Matching businesses" aria-describedby="count" aria-busy="true"></ul>
+  <ul id="cards" class="cards" 
+    role="list" 
+    aria-label="Matching businesses" 
+    aria-busy="true"></ul>
   <p id="empty-message" hidden></p>
   </section>
 
@@ -578,11 +581,13 @@ function createCard(business) {
   const id = "business-" + businesses.indexOf(business);
   const heading = makeElement("h3", "", business.name);
   heading.id = id + "-heading";
-  top.id = id + "-details";
-  card.tabIndex = 0;
+  
+  const details = makeElement("div", "business-details");
+  details.id = id + "-details";
+  
   card.setAttribute("aria-labelledby", heading.id);
-  card.setAttribute("aria-describedby", top.id);
-  top.appendChild(heading);
+  card.setAttribute("aria-describedby", details.id);
+  details.appendChild(heading);
 
   const tags = makeElement("div", "tags");
 
@@ -605,15 +610,16 @@ function createCard(business) {
   top.appendChild(tags);
 
   if (business.description) {
-    top.appendChild(
-      makeElement("p", "description", business.description)
-    );
-  }
+   details.appendChild(
+    makeElement("p", "description", business.description)
+  );
+}
 
   addDetail(top, "City", business.city);
   addDetail(top, "Address", business.address);
   addDetail(top, "Phone", business.phone);
 
+  top.appendChild(details);
   card.appendChild(top);
 
   const actions = makeElement("div", "card-actions");
