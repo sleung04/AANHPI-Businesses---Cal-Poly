@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -314,6 +313,18 @@
     @media (forced-colors: active) {
       :focus-visible, .card:focus, #results-heading:focus { outline: 3px solid Highlight; }
     }
+    .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
   </style>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.5.3/papaparse.min.js"></script>
 </head>
@@ -574,113 +585,150 @@ function addLink(parent, label, url, businessName, secondary = false) {
   parent.appendChild(link);
 }
 
+
 function createCard(business) {
   const card = makeElement("article", "card");
   card.tabIndex = 0;
-  const top = makeElement("div", "card-top");
 
+  const top = makeElement("div", "card-top");
   const id = "business-" + businesses.indexOf(business);
+
+  // Create the visible business heading
   const heading = makeElement("h3", "", business.name);
   heading.id = id + "-heading";
-  
-  const details = makeElement("div", "business-details");
-  details.id = id + "-details";
-  
+  top.appendChild(heading);
+
+  // Associate the card with its business name
   card.setAttribute("aria-labelledby", heading.id);
 
-const accessibleDetails = [
-  business.category.length
-    ? "Business category: " + business.category.join(", ")
-    : "",
+  // Create the visible business details
+  const details = makeElement("div", "business-details");
 
-  business.cuisine.length
-    ? "Cuisine: " + business.cuisine.join(", ")
-    : "",
-
-  business.format.length
-    ? "Business format: " + business.format.join(", ")
-    : "",
-
-  business.city
-    ? "City: " + business.city
-    : "",
-
-  business.address
-    ? "Address: " + business.address
-    : "",
-
-  business.phone
-    ? "Phone: " + business.phone
-    : "",
-
-  business.description
-    ? business.description
-    : ""
-
-].filter(Boolean).join(". ");
-
-const summary = makeElement(
-  "p",
-  "sr-only",
-  accessibleDetails
-);
-
-summary.id = id + "-summary";
-
-card.setAttribute("aria-describedby", summary.id);
-  details.appendChild(heading);
-
+  // Create category, cuisine, and format tags
   const tags = makeElement("div", "tags");
 
-[
-  ...business.category,
-  ...business.cuisine,
-  ...business.format
-]
-  .filter(value => value && value !== "Not applicable")
-  .forEach((value, index) => {
-    tags.appendChild(
-      makeElement(
-        "span",
-        index === 0 ? "tag gold" : "tag",
-        value
-      )
-    );
-  });
+  [
+    ...business.category,
+    ...business.cuisine,
+    ...business.format
+  ]
+    .filter(value =>
+      value && value.toLowerCase() !== "not applicable"
+    )
+    .forEach((value, index) => {
+      tags.appendChild(
+        makeElement(
+          "span",
+          index === 0 ? "tag gold" : "tag",
+          value
+        )
+      );
+    });
 
-  top.appendChild(tags);
+  details.appendChild(tags);
 
+  // Add the visible business description
   if (business.description) {
-   details.appendChild(
-    makeElement("p", "description", business.description)
-  );
-}
+    details.appendChild(
+      makeElement("p", "description", business.description)
+    );
+  }
 
-  addDetail(top, "City", business.city);
-  addDetail(top, "Address", business.address);
-  addDetail(top, "Phone", business.phone);
+  // Add visible contact and location details
+  addDetail(details, "City", business.city);
+  addDetail(details, "Address", business.address);
+  addDetail(details, "Phone", business.phone);
 
+  // Attach the visible content to the card
   top.appendChild(details);
-  card.appendChild(summary);
+  card.appendChild(top);
 
+  // Create a structured screen-reader description
+  const accessibleDetails = [
+    business.category.length
+      ? "Business category: " + business.category.join(", ")
+      : "",
+
+    business.cuisine.length
+      ? "Cuisine: " + business.cuisine.join(", ")
+      : "",
+
+    business.format.length
+      ? "Business format: " + business.format.join(", ")
+      : "",
+
+    business.city
+      ? "City: " + business.city
+      : "",
+
+    business.address
+      ? "Address: " + business.address
+      : "",
+
+    business.phone
+      ? "Phone: " + business.phone
+      : "",
+
+    business.description
+      ? business.description
+      : ""
+
+  ].filter(Boolean).join(". ");
+
+  // Associate the screen-reader summary with the card
+  if (accessibleDetails) {
+    const summary = makeElement(
+      "p",
+      "sr-only",
+      accessibleDetails
+    );
+
+    summary.id = id + "-summary";
+
+    // Referenced descriptions remain accessible when hidden.
+    // This also avoids duplicate text in browse navigation.
+    summary.hidden = true;
+
+    card.appendChild(summary);
+
+    card.setAttribute(
+      "aria-describedby",
+      summary.id
+    );
+  }
+
+  // Create website and directions links
   const actions = makeElement("div", "card-actions");
 
-  addLink(actions, "Visit Website", business.website, business.name);
+  addLink(
+    actions,
+    "Visit Website",
+    business.website,
+    business.name
+  );
 
   if (business.address) {
     const mapsUrl =
       "https://www.google.com/maps/search/?api=1&query=" +
       encodeURIComponent(business.address);
 
-    addLink(actions, "Get Directions", mapsUrl, business.name, true);
+    addLink(
+      actions,
+      "Get Directions",
+      mapsUrl,
+      business.name,
+      true
+    );
   }
 
   if (actions.children.length > 0) {
     card.appendChild(actions);
   }
 
+  // Preserve the semantic list structure
   const item = makeElement("li");
   item.appendChild(card);
+
   return item;
 }
 
